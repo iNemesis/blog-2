@@ -23,7 +23,7 @@ Si vous arrêtez votre lecture ici, retenez au moins la règle la plus important
 
 ![Le LLM ne sait produire que du texte](/images/llm.png)
 
-Un LLM prend du texte en entrée et crache du texte en sortie (j'omets les LLM multimodaux par facilité). Donc un LLM qui fait des actions, ça n'existe pas. La seule chose qu'on peut faire, c'est donner plus de contenu en entrée (du contexte), et analyser ce qu'il en sort.
+Un LLM prend du texte en entrée et génère du texte en sortie (j'omets les LLM multimodaux par facilité). Donc un LLM qui fait des actions, ça n'existe pas. La seule chose qu'on peut faire, c'est donner plus de contenu en entrée (du contexte), et analyser ce qu'il en sort.
 
 Pour qu'il y ait de l'action, les harnais décrivent leurs outils dans le contexte, par exemple : « tu peux lire des fichiers en répondant `{"tool": "read", "args": "filename"}` ». Quand le LLM répond avec ce JSON, le harnais le repère, exécute la lecture du fichier, puis renvoie le contenu au LLM dans le message suivant. Les modèles sont désormais entraînés pour générer ce JSON et utiliser ces outils.
 
@@ -45,15 +45,13 @@ Concevoir son harnais, c'est configurer chacun de ces éléments pour l'adapter 
 
 En tant que développeurs, nous avons aussi eu recours à des harnais.
 
-Du harnachage de contexte : ce qu'on a appris pour coder convenablement comme les règles métier, les livres pour mieux coder, les spécificités du langage, etc. Tout ce qui est dans notre cerveau pour développer.
+Notre contexte : ce qu'on a appris pour coder convenablement comme les règles métier, les livres pour mieux coder, les spécificités du langage, etc. Tout ce qui est dans notre cerveau pour développer.
 
-Et aussi du harnachage de vérification : ce qui se déclenche pendant ou après le code comme les erreurs de compilation ou de lint, les tests métier ou d'archi qui échouent, les checks de sécurité qui échouent, etc. Toutes les règles qu'on a mises en place pour sécuriser, homogénéiser et réduire les bugs.
+Nos vérifications : ce qui se déclenche pendant ou après le code comme les erreurs de compilation ou de lint, les tests métier ou d'archi qui échouent, les checks de sécurité qui échouent, etc. Toutes les règles qu'on a mises en place pour sécuriser, homogénéiser et réduire les bugs.
 
 Ces harnais nous ont permis de créer du code lisible et fonctionnel. Maintenant que les modèles codent plus rapidement que nous, il est temps qu'ils en héritent.
 
 ## Quel harnais de base choisir ?
-
-![C'est le harnais qui choisis son ingénieur](/images/choose-your-harness.jpg)
 
 Vous hésitez sûrement entre [OpenCode](https://opencode.ai/), [Claude Code](https://claude.com/product/claude-code), [Pi](https://pi.dev/), [DeepSeek Harness](https://www.deepseek.com/en/harness/), [Codex](https://openai.com/fr-FR/codex/), [Z Code](https://zcode.z.ai/en), ou même [Unharnessed](https://unharnessed.dev/fr).
 
@@ -61,7 +59,7 @@ Par chance, des personnes ont dépensé des milliards de tokens pour comparer ce
 
 Comme tout va très vite en IA, voici les liens des benchmarks, qui seront beaucoup plus à jour que mes écrits :
 - [FrontierHarness Eval v1.1](https://frontierharness.org/leaderboard/v1.1/)
-- [Harness Leaderboard](https://huggingface.co/spaces/joelniklaus/harness-leaderboard)
+- [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard)
 
 Je pense qu'il vaut mieux commencer avec un harnais *clé en main* comme OpenCode, Claude Code ou Codex puis aller vers des solutions minimalistes comme Pi, histoire de bien comprendre tout ce qu'il est possible de faire avant d'entrer dans la personnalisation extrême. C'est comme débuter sur Ubuntu avant d'aller dans les limbes d'Arch Linux.
 
@@ -69,7 +67,9 @@ Je pense qu'il vaut mieux commencer avec un harnais *clé en main* comme OpenCod
 
 `AGENTS.md` est la base du harnachage. Ce fichier se place à la racine de votre projet, là où vous lancez votre harnais.
 
-À mon avis, la plus grosse erreur est de le faire remplir par l'IA, via la commande `/init`. La doc de Claude Code la recommande comme point de départ, mais l'IA a besoin d'un `AGENTS.md` qui lui apprend des choses qu'elle ne sait pas déjà, donc qu'elle ne peut pas générer. Une étude de l'ETH Zurich ([Gloaguen et al., 2026](https://arxiv.org/abs/2602.11988)) va dans ce sens : les fichiers de contexte générés par un LLM n'améliorent pas le taux de réussite, font moins bien que ceux écrits par des développeurs, et augmentent le coût d'inférence de plus de 20 %. Si vous lancez quand même `/init`, supprimez ensuite tout ce que l'agent trouverait seul en lisant le code.
+À mon avis, la plus grosse erreur est de le faire remplir par l'IA, via la commande `/init`. La [doc de Claude Code](https://code.claude.com/docs/en/memory) la recommande comme point de départ, mais l'IA a besoin d'un `AGENTS.md` qui lui apprend des choses qu'elle ne sait pas déjà, donc qu'elle ne peut pas générer. Une étude de l'ETH Zurich ([Gloaguen et al., 2026](https://arxiv.org/abs/2602.11988)) va dans ce sens : les fichiers de contexte générés par un LLM n'améliorent pas le taux de réussite, font moins bien que ceux écrits par des développeurs, et augmentent le coût d'inférence de plus de 20 %. Si vous lancez quand même `/init`, supprimez ensuite tout ce que l'agent trouverait seul en lisant le code.
+
+De plus, ces `AGENTS.md` n'ont de sens que pour porter les spécificités de vos projets ou habitudes de développements, qu'un LLM ne peut pas deviner. Par exemple les commandes à effectuer à chaque fin de développement, votre stratégie de test (qui ne se résume pas à "une méthode égal un test", sinon visionnez ce [talk](https://www.youtube.com/watch?v=ohV6GvCIeLY)) ou des règles d'architecture.
 
 La seconde plus grosse erreur est de le surcharger en mettant toutes les règles possibles et en lui expliquant tout. Vous devez trouver le juste milieu entre ne pas dire assez et trop lui dire.
 
@@ -118,13 +118,13 @@ C'est la théorie de la [vitre brisée](https://fr.wikipedia.org/wiki/Hypoth%C3%
 
 En pratique, désignez un module de référence dans l'`AGENTS.md` : « pour toute nouvelle espèce, inspire-toi de `iguane/` ». Lorsque l'agent reproduit un mauvais pattern, retirez le mauvais exemple du code plutôt que d'ajouter une règle dans l'`AGENTS.md` : c'est aussi ça, la boucle erreur → garde-fou.
 
-Même si l'`AGENTS.md`, les skills et le code existant guident l'agent, ils ne suffisent pas à l'empêcher de faire des bêtises. C'est comme interdire les bonbons à un enfant en laissant le bocal ouvert sur la table. Heureusement, il existe les hooks.
+Même si l'`AGENTS.md`, les skills et le code existant guident l'agent, ils ne suffisent pas à l'empêcher de faire des bêtises. Ceux-ci sont probabilistes, le LLM n'est pas obligé de respecter ces guides. C'est comme interdire les bonbons à un enfant en laissant le bocal ouvert sur la table. Heureusement, il existe les hooks.
 
 ## Les hooks : la confiance n'exclut pas le contrôle
 
 Votre LLM a terminé de coder mais lorsque vous vérifiez ce qu'il a fait, vous constatez qu'il n'a pas respecté vos standards d'architecture (que vous lui aviez pourtant donnés dans l'`AGENTS.md`), que certains tests sont cassés, et qu'en plus le code a des problèmes de lint.
 
-Les hooks sont là pour corriger ce problème. Vous connaissez sûrement les hooks de pré-commit, qui déclenchent du code lorsque vous faites un `git commit`, juste avant de commiter. Eh bien c'est pareil pour les hooks de harnais.
+Les hooks sont là pour corriger ce problème. Ceux-ci sont déterministes, ils vont forcément s'exécuter, comme les impôts chaque fin d'année. Vous connaissez sûrement les hooks de pré-commit, qui déclenchent du code lorsque vous faites un `git commit`, juste avant de commiter. Eh bien c'est pareil pour les hooks de harnais.
 
 Selon les harnais de base, vous pouvez exécuter du code avant l'appel d'un outil, par exemple pour empêcher un malencontreux `rm -rf /`, ou après l'appel de l'outil d'écriture de code pour relancer le lint. Lorsqu'un hook échoue, l'erreur apparaît dans le chat du LLM, pour qu'il comprenne ce qu'il a mal fait et qu'il le corrige (comme pour les développeurs qui corrigent leurs pipelines rouges).
 
@@ -196,14 +196,21 @@ Protégez donc les garde-fous eux-mêmes :
 
 ### La boucle erreur → garde-fou en pratique
 
-Reprenons l'appli d'iguanes et l'erreur du début : l'agent importe un repository dans un controller.
+Reprenons l'appli d'iguanes, avec deux erreurs de l'agent : une qu'un script peut détecter, une autre *inscriptable*.
 
-1. Première fois : vous ajoutez une ligne dans l'`AGENTS.md` (« un controller n'appelle que des usecases »).
-2. Deux features plus tard, il recommence : la règle est dans le contexte, mais rien ne l'oblige à la respecter.
-3. Vous ajoutez le `check controller` au script `archi.sh`. Le Stop hook casse, l'agent lit le message, déplace la logique dans un usecase, et rend la main avec une archi propre.
-4. Vous ne corrigez plus jamais cette erreur à la main.
+**Une erreur détectable : un repository importé dans un controller.**
 
-C'est cette boucle, répétée erreur après erreur, qui fait monter votre confiance dans l'agent.
+1. Un `grep` suffit à la repérer : vous ajoutez tout de suite le `check controller` au script `archi.sh`, sans passer par l'`AGENTS.md`.
+2. À la feature suivante, l'agent recommence. Le Stop hook casse, l'agent lit le message, déplace la logique dans un usecase et rend la main avec une archi propre.
+3. Vous ne corrigez plus jamais cette erreur à la main.
+
+**Une erreur indétectable : du code trop compliqué.**
+
+1. Pour ajouter la « couleur des écailles », l'agent crée une interface, une factory et trois classes là où un champ suffisait. Aucun script ne sait juger qu'un code est trop compliqué.
+2. Vous ajoutez une ligne dans l'`AGENTS.md` : « fais la solution la plus simple ; pas d'abstraction tant qu'il n'y a pas plus de 3 implémentations ».
+3. L'agent n'est pas obligé de respecter cette règle, mais elle est dans son contexte à chaque tâche, et la plupart du temps il la suit. S'il récidive, cherchez dans le code l'exemple qu'il imite et supprimez-le (voir *Votre code guide plus que vos règles*).
+
+Priorisez toujours l'ajout d'un hook (déterministe) à l'ajout d'une règle de contexte (probabiliste). De plus, votre agent sait lire et comprendre les fichiers de lint ou les scripts de vérification, et ainsi les utiliser en contexte sans que vous ne leur précisiez.
 
 ## Isolez l'agent pour éviter ses bêtises
 
