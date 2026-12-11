@@ -331,6 +331,11 @@ img {
   border-radius: 30px;
 }
 
+.post-cover a,
+.prose figure a {
+  cursor: zoom-in;
+}
+
 /* —— Prose: max readability —— */
 
 .prose {

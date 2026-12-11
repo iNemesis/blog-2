@@ -3,30 +3,44 @@ title: Manuel du tech lead efficace
 date: 2026-09-12
 tags:
   - tech lead
+draft: true
 ---
 
 **/!\ cet article est un premier jet**
 
 J’en ai marre des tech leads mous.
 
-J'ai donc identifié trois piliers qui regroupent les bonnes pratiques de tech leading qui fonctionnent pour moi, et pour les tech leads qui m'entourent.
+// Situation, Complication, Question, Réponse
+Le meilleur dev de l'équipe est promu tech lead. Seule, la technique ne fait pas le leader. L'équipe est alors sans direction, les développeurs s'ennuient, le produit est hors sol. 
 
+Alors qu'est-ce qui fait un bon tech lead ?
+
+Trois piliers : mener l'équipe, servir l'équipe, construire le bon produit. Le tech lead doit être un leader, pas forcément le plus tech.
+
+## Mener l'équipe
 
 > “You will learn to have uncomfortable conversations. You will learn to resolve conflicts, dear god you ever learn to resolve conflicts. Actually you’ll learn to yearn for conflicts because straightforward conflict is usually better than all the other options.” – Charity.wtf
 
-**Premièrement, vous devez être un meneur**. L’expérience technique est nécessaire mais secondaire par rapport au leading.
-
-Pour mener, vous devez donner des directives claires, des défis, vous devez faire des feedbacks, montrer l'exemple, et surtout assumer la responsabilités des décisions de l’équipe.
-
-
 > “Great teams are unafraid to air their dirty laundry. They admit their mistakes, their weaknesses, and their concerns without fear of reprisal” – Patrick Lencioni
 
-**Deuxièmement, vous devez servir l’équipe**. Vous devez abattre les obstacles sur sa route et mettre de l'huile dans les rouages.
+En 2025, je suis repassé développeur quelques mois. Le TL découvrait le rôle. Nous étions tous livrés à nous même. Il y avait des problèmes de prod mais nous n'étions pas au courant : il les réglait dans le silence, sans même un débrief. Nous étions comme des mercenaires payés pour coder,  chaque ticket était un tunnel menant à un autre tunnel.
+
+## Servir l'équipe
+
+## Construire le bon produit
+> “C’est la compréhension du métier par les développeurs qui part en production.” – Alberto Brandolini
+
+
+
+
+
+
+
+Pour mener, vous devez donner des directives claires, des défis, vous devez faire des feedbacks, montrer l'exemple, et surtout assumer la responsabilités des décisions de l’équipe.
 
 Vous devez protéger le flow de l'équipe en allant en réunions pour eux, ce qui vous permettra aussi de cadrer(1 définition) les sujets et de régler les dépendances en amont. Ensuite, vous devez créer un environnement où chaque membre peut s'exprimer, faire des erreurs et poser des questions "naïves". Vous devez détecter les signaux faibles de vos équipiers, et les aider à régler leurs problèmes avant qu'ils ne pensent à partir. Vous devez aussi les challenger pour les faire progresser, en leur donnant la cane à pêche plutôt que le poisson, donc en les laissant échouer.
 
 
-> “C’est la compréhension du métier par les développeurs qui part en production.” – Alberto Brandolini
  
 **Troisièmement, vous devez concevoir un produit qui correspond aux besoins des métiers et des utilisateurs.** Le tout en restant maintenable.
 

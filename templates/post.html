@@ -32,11 +32,13 @@
 
           {{if .Post.Image}}
           <figure class="post-cover">
-            <img
-              src="{{url .Post.Image}}"
-              alt="{{.Post.Title}}"
-              loading="eager"
-            />
+            <a href="{{url .Post.Image}}" target="_blank" rel="noopener">
+              <img
+                src="{{url .Post.Image}}"
+                alt="{{.Post.Title}}"
+                loading="eager"
+              />
+            </a>
           </figure>
           {{end}}
 

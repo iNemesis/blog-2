@@ -1,0 +1,316 @@
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>
+  Pimp my harness : AGENTS.md, skills et hooks pour fiabiliser votre agent · ATMA's blog
+</title>
+<meta name="description" content="Votre agent a encore importé un repository dans un controller, cassé deux tests et laissé du lint rouge. Vous corrigez, vous lui rappelez la règle, et la semaine suivante il recommence. Le problème n&#39;est pas (seulement) le modèle : c&#39;est ce qu&#39;il y a autour." />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="../../images/atma.jpg" />
+<link rel="canonical" href="https://www.atmaaa.fr/posts/harness-engineering/" />
+<meta property="og:site_name" content="Mon Blog" />
+<meta property="og:type" content="article" />
+<meta
+  property="og:title"
+  content="Pimp my harness : AGENTS.md, skills et hooks pour fiabiliser votre agent"
+/>
+<meta property="og:description" content="Votre agent a encore importé un repository dans un controller, cassé deux tests et laissé du lint rouge. Vous corrigez, vous lui rappelez la règle, et la semaine suivante il recommence. Le problème n&#39;est pas (seulement) le modèle : c&#39;est ce qu&#39;il y a autour." />
+<meta property="og:url" content="https://www.atmaaa.fr/posts/harness-engineering/" /> 
+<meta property="og:image" content="https://www.atmaaa.fr/images/harnais.png" />
+ <link
+  rel="alternate"
+  type="application/atom+xml"
+  title="Mon Blog"
+  href="https://www.atmaaa.fr/atom.xml"
+/>
+<link rel="stylesheet" href="../../css/style.css" />
+
+  </head>
+  <body>
+    <div class="wrap">
+      
+<header class="site-header">
+  <nav>
+    <a class="logo" href="../../">
+      <img src="../../images/atma.jpg" />
+      <span>ATMA</span>
+    </a>
+    <span class="nav-sep" aria-hidden="true">|</span>
+    
+    <a
+      class="tag-link"
+      href="../../tags/ai/"
+      >ai</a
+    >
+    
+    <span class="nav-sep" aria-hidden="true">|</span>
+    <a href="../../pensees/">Pensées</a>
+  </nav>
+</header>
+
+
+      <main>
+        <article class="post">
+          <header class="post-header">
+            <p class="eyebrow">
+              <a href="../../">Articles</a>
+              
+              <span aria-hidden="true">·</span>
+              <a
+                href="../../tags/ai/"
+                >ai</a
+              > 
+            </p>
+            <h1>Pimp my harness : AGENTS.md, skills et hooks pour fiabiliser votre agent</h1>
+            <div class="post-meta">
+              <time datetime="2026-12-05"
+                >5 décembre 2026</time
+              >
+              <span>·</span>
+              <span>16 min de lecture</span>
+            </div>
+          </header>
+
+          
+          <figure class="post-cover">
+            <a href="../../images/harnais.png" target="_blank" rel="noopener">
+              <img
+                src="../../images/harnais.png"
+                alt="Pimp my harness : AGENTS.md, skills et hooks pour fiabiliser votre agent"
+                loading="eager"
+              />
+            </a>
+          </figure>
+          
+
+          <div class="prose"><p>Votre agent a encore importé un repository dans un controller, cassé deux tests et laissé du lint rouge. Vous corrigez, vous lui rappelez la règle, et la semaine suivante il recommence. Le problème n'est pas (seulement) le modèle : c'est ce qu'il y a autour.</p>
+<p>Vivek Trivedy l'a résumé sur le <a href="https://www.langchain.com/blog/the-anatomy-of-an-agent-harness">blog de LangChain</a> :</p>
+<blockquote>
+<p>« Agent = Model + Harness »</p>
+<p>« If you're not the model, you're the harness »</p>
+</blockquote>
+<p>Un harnais est le programme qui fait tourner la boucle : il envoie le contexte au LLM, lit sa réponse, exécute les outils qu'il demande et garde l'historique. Codex, Claude Code ou Pi sont des harnais de base.</p>
+<p>On configure ces harnais pour les transformer en chaînes de production, qui prennent des spécifications en entrée pour produire des merge requests en sortie. L'objectif est de cadrer ce que produit votre LLM, et ainsi réduire votre présence dans sa boucle.</p>
+<p>Si vous arrêtez votre lecture ici, retenez au moins la règle la plus importante de cet article, la boucle erreur → garde-fou :</p>
+<blockquote>
+<p>Chaque fois que votre agent fait une erreur, ajoutez le garde-fou qui l'empêche de revenir : un hook si l'erreur se détecte par un script, sinon une ligne dans <code>AGENTS.md</code>.</p>
+</blockquote>
+<h2>Transformer du texte en actions</h2>
+<figure><a href="../../images/llm.png" target="_blank" rel="noopener"><img src="../../images/llm.png" alt="Le LLM ne sait produire que du texte" loading="lazy"></a></figure>
+<p>Un LLM prend du texte en entrée et crache du texte en sortie (j'omets les LLM multimodaux par facilité). Donc un LLM qui fait des actions, ça n'existe pas. La seule chose qu'on peut faire, c'est donner plus de contenu en entrée (du contexte), et analyser ce qu'il en sort.</p>
+<p>Pour qu'il y ait de l'action, les harnais décrivent leurs outils dans le contexte, par exemple : « tu peux lire des fichiers en répondant <code>{&quot;tool&quot;: &quot;read&quot;, &quot;args&quot;: &quot;filename&quot;}</code> ». Quand le LLM répond avec ce JSON, le harnais le repère, exécute la lecture du fichier, puis renvoie le contenu au LLM dans le message suivant. Les modèles sont désormais entraînés pour générer ce JSON et utiliser ces outils.</p>
+<p>Chacun de ces harnais propose plusieurs fonctionnalités :</p>
+<ol>
+<li>un historique de chat (oui, ce n'est pas natif pour un LLM) ;</li>
+<li>des outils (écriture et lecture de fichiers, commande bash, recherche web, sous-agent) ;</li>
+<li>un system prompt (les règles de base « sois concis », « l'utilisateur est sur Windows », « fais un résumé quand tu as terminé de coder », par exemple pour <a href="https://github.com/zed-industries/zed/blob/main/crates/agent/src/templates/system_prompt.hbs">Zed</a>) ;</li>
+<li>des hooks (du code qui se déclenche à certains moments du cycle de vie de votre conversation, par exemple avant ou après un appel d'outil, au démarrage ou à la fin d'une session, lorsqu'une erreur intervient…) ;</li>
+<li>des skills ;</li>
+<li>etc.</li>
+</ol>
+<p>Ces fonctionnalités se répartissent en deux familles : celles qui agissent avant l'appel au LLM, et celles qui agissent après. <a href="https://martinfowler.com/articles/harness-engineering.html">Birgitta Böckeler</a> (Thoughtworks) les appelle les <em>guides</em> (ils orientent l'agent avant qu'il agisse, via son contexte) et les <em>sensors</em> (ils observent ce qu'il a produit et l'aident à se corriger).</p>
+<p>Concevoir son harnais, c'est configurer chacun de ces éléments pour l'adapter à son projet, dans le but de faire du code qui respecte les standards de qualité du produit, d'optimiser les coûts de tokens, et de supprimer petit à petit l'humain dans la boucle.</p>
+<h2>Personne ne développe sans harnais</h2>
+<figure><a href="../../images/human-harness.png" target="_blank" rel="noopener"><img src="../../images/human-harness.png" alt="C'est le harnais qui choisis son ingénieur" loading="lazy"></a></figure>
+<p>En tant que développeurs, nous avons aussi eu recours à des harnais.</p>
+<p>Du harnachage de contexte : ce qu'on a appris pour coder convenablement comme les règles métier, les livres pour mieux coder, les spécificités du langage, etc. Tout ce qui est dans notre cerveau pour développer.</p>
+<p>Et aussi du harnachage de vérification : ce qui se déclenche pendant ou après le code comme les erreurs de compilation ou de lint, les tests métier ou d'archi qui échouent, les checks de sécurité qui échouent, etc. Toutes les règles qu'on a mises en place pour sécuriser, homogénéiser et réduire les bugs.</p>
+<p>Ces harnais nous ont permis de créer du code lisible et fonctionnel. Maintenant que les modèles codent plus rapidement que nous, il est temps qu'ils en héritent.</p>
+<h2>Quel harnais de base choisir ?</h2>
+<figure><a href="../../images/choose-your-harness.jpg" target="_blank" rel="noopener"><img src="../../images/choose-your-harness.jpg" alt="C'est le harnais qui choisis son ingénieur" loading="lazy"></a></figure>
+<p>Vous hésitez sûrement entre <a href="https://opencode.ai/">OpenCode</a>, <a href="https://claude.com/product/claude-code">Claude Code</a>, <a href="https://pi.dev/">Pi</a>, <a href="https://www.deepseek.com/en/harness/">DeepSeek Harness</a>, <a href="https://openai.com/fr-FR/codex/">Codex</a>, <a href="https://zcode.z.ai/en">Z Code</a>, ou même <a href="https://unharnessed.dev/fr">Unharnessed</a>.</p>
+<p>Par chance, des personnes ont dépensé des milliards de tokens pour comparer ces harnais de base : FrontierHarness Eval v1.1 a lancé plus de 27 000 runs sur cinq modèles, en mesurant le prix par tâche et le pourcentage de tâches résolues. Selon les modèles, les harnais sont plus ou moins bons, mais en moyenne quatre sortent du lot sur le rapport coût/réussite : OpenCode, Pi, Codex et Z Code (classement consulté en décembre 2026).</p>
+<p>Comme tout va très vite en IA, voici les liens des benchmarks, qui seront beaucoup plus à jour que mes écrits :</p>
+<ul>
+<li><a href="https://frontierharness.org/leaderboard/v1.1/">FrontierHarness Eval v1.1</a></li>
+<li><a href="https://huggingface.co/spaces/joelniklaus/harness-leaderboard">Harness Leaderboard</a></li>
+</ul>
+<p>Je pense qu'il vaut mieux commencer avec un harnais <em>clé en main</em> comme OpenCode, Claude Code ou Codex puis aller vers des solutions minimalistes comme Pi, histoire de bien comprendre tout ce qu'il est possible de faire avant d'entrer dans la personnalisation extrême. C'est comme débuter sur Ubuntu avant d'aller dans les limbes d'Arch Linux.</p>
+<h2>Guider le LLM via l'AGENTS.md</h2>
+<p><code>AGENTS.md</code> est la base du harnachage. Ce fichier se place à la racine de votre projet, là où vous lancez votre harnais.</p>
+<p>À mon avis, la plus grosse erreur est de le faire remplir par l'IA, via la commande <code>/init</code>. La doc de Claude Code la recommande comme point de départ, mais l'IA a besoin d'un <code>AGENTS.md</code> qui lui apprend des choses qu'elle ne sait pas déjà, donc qu'elle ne peut pas générer. Une étude de l'ETH Zurich (<a href="https://arxiv.org/abs/2602.11988">Gloaguen et al., 2026</a>) va dans ce sens : les fichiers de contexte générés par un LLM n'améliorent pas le taux de réussite, font moins bien que ceux écrits par des développeurs, et augmentent le coût d'inférence de plus de 20 %. Si vous lancez quand même <code>/init</code>, supprimez ensuite tout ce que l'agent trouverait seul en lisant le code.</p>
+<p>La seconde plus grosse erreur est de le surcharger en mettant toutes les règles possibles et en lui expliquant tout. Vous devez trouver le juste milieu entre ne pas dire assez et trop lui dire.</p>
+<p>Partez d'un fichier presque vide : quelques lignes sur le contexte métier, puis ajoutez des règles au fur et à mesure.</p>
+<p>Deux signaux indiquent qu'il faut ajouter une ligne :</p>
+<ol>
+<li>l'agent n'a pas produit le code désiré ;</li>
+<li>l'agent a utilisé trop d'outils pour trouver un résultat.</li>
+</ol>
+<p>Votre <code>AGENTS.md</code> doit contenir :</p>
+<ol>
+<li>du contexte métier : « Tu es sur une application de rencontre pour animaux, pour l'instant on ne gère que les iguanes mais on va gérer d'autres espèces, comme les lémuriens, les phacochères, les chevaux, les pieuvres… Chaque espèce sera dans un <em>bounded context</em> différent et le code devra être homogène entre eux. » ;</li>
+<li>du contexte technique : « l'appli est en presque-clean archi : controller &gt; usecase &gt; port &gt; adapter &gt; repository ; les usecases accèdent aux objets du domaine. » ;</li>
+<li>les spécificités du projet : « les tests unitaires se terminent par UTest, les tests d'intégration se terminent par ITest » ;</li>
+<li>une arborescence simplifiée de votre codebase ;</li>
+<li>un lien vers votre Makefile.</li>
+</ol>
+<p>L'<code>AGENTS.md</code> doit rester concis, il est d'usage de le garder sous les 200 lignes. Je me contente d'une soixantaine de lignes, et quand il déborde, j'utilise le chargement progressif (<em>progressive disclosure</em>) : au lieu de tout écrire dans l'<code>AGENTS.md</code>, je n'y mets qu'un pointeur vers un autre fichier Markdown, que l'agent ne lit que si sa tâche le concerne. Par exemple : « si tu fais des tests, lis <code>./test/strategie_de_test.md</code> ». Ainsi, l'agent ne charge que le contexte nécessaire à sa tâche.</p>
+<p>Attention à ne pas faire ce chargement progressif avec un @ (<code>@./test/strategie_de_test.md</code>) : le harnais importe alors directement le fichier dans le contexte, comme du templating, et vous perdez tout l'intérêt de ne le charger qu'au besoin.</p>
+<p>Ce chargement progressif devrait vous faire penser à un autre concept : les skills. Ces skills sont juste des dossiers qui contiennent un fichier <code>SKILL.md</code>. Au démarrage, le harnais n'injecte dans le contexte que son nom et sa description, ce qui est entre tirets <code>---</code> dans l'exemple ci-dessous (on appelle ça le frontmatter). L'agent juge ensuite s'il a besoin de ce skill via la description, et dans le cas positif charge le reste du fichier.</p>
+<p><code>.claude/skills/nouvelle-espece/SKILL.md</code> :</p>
+<pre><code class="language-markdown">---
+name: nouvelle-espece
+description: Crée le bounded context d'une nouvelle espèce (lémurien, phacochère, pieuvre...). À utiliser dès qu'on ajoute une espèce à l'application.
+---
+
+1. copie la structure de `src/main/java/iguane/` dans `src/main/java/&lt;espece&gt;/` ;
+2. renomme les classes mais garde les mêmes noms de méthodes que pour l'iguane ;
+3. ajoute un test UTest par usecase ;
+4. lance `make test` avant de rendre la main.
+
+</code></pre>
+<p>Vous pouvez aussi glisser des scripts dans le dossier du skill, que l'agent exécutera sans les lire, donc sans coûter de tokens.</p>
+<p>Pour choisir : ce qui sert à toutes les tâches va dans l'<code>AGENTS.md</code>, ce qui ne sert qu'à un type de tâche va dans un skill. Les skills ne sont pas nécessairement spécifiques à un projet, ils peuvent aussi être pour toute votre entreprise (par exemple un skill générateur de slides qui respecte votre direction artistique) ou pour tout le monde (par exemple un skill qui vous aide à cadrer vos sujets, comme <a href="https://github.com/mattpocock/skills">grill-me de Matt Pocock</a>).</p>
+<h3>Votre code guide plus que vos règles</h3>
+<p>L'<code>AGENTS.md</code> n'est pas le seul guide de votre agent : le code qu'il lit en est un autre, souvent plus puissant. Un LLM prédit la suite la plus probable de ce qu'il a sous les yeux ; plus votre code est cohérent, plus cette suite est évidente, et plus le code produit lui ressemble. OpenAI en a fait le constat en développant avec Codex : « Codex reproduit les patterns qui existent déjà dans le dépôt, même inégaux ou sous-optimaux » (<a href="https://openai.com/index/harness-engineering/">Harness engineering</a>). Ils parlent d'entropie : sans entretien, le désordre s'accumule. D'autres vont plus loin : l'agent suit les patterns du code qui l'entoure plus fidèlement que vos règles (<a href="https://madewithlove.com/blog/your-codebase-is-part-of-the-prompt/">madewithlove</a>).</p>
+<p>C'est la théorie de la <a href="https://fr.wikipedia.org/wiki/Hypoth%C3%A8se_de_la_vitre_bris%C3%A9e">vitre brisée</a>, popularisée par <em>The Pragmatic Programmer</em> : une vitre cassée qu'on ne répare pas invite à en casser d'autres.</p>
+<p>En pratique, désignez un module de référence dans l'<code>AGENTS.md</code> : « pour toute nouvelle espèce, inspire-toi de <code>iguane/</code> ». Lorsque l'agent reproduit un mauvais pattern, retirez le mauvais exemple du code plutôt que d'ajouter une règle dans l'<code>AGENTS.md</code> : c'est aussi ça, la boucle erreur → garde-fou.</p>
+<p>Même si l'<code>AGENTS.md</code>, les skills et le code existant guident l'agent, ils ne suffisent pas à l'empêcher de faire des bêtises. C'est comme interdire les bonbons à un enfant en laissant le bocal ouvert sur la table. Heureusement, il existe les hooks.</p>
+<h2>Les hooks : la confiance n'exclut pas le contrôle</h2>
+<p>Votre LLM a terminé de coder mais lorsque vous vérifiez ce qu'il a fait, vous constatez qu'il n'a pas respecté vos standards d'architecture (que vous lui aviez pourtant donnés dans l'<code>AGENTS.md</code>), que certains tests sont cassés, et qu'en plus le code a des problèmes de lint.</p>
+<p>Les hooks sont là pour corriger ce problème. Vous connaissez sûrement les hooks de pré-commit, qui déclenchent du code lorsque vous faites un <code>git commit</code>, juste avant de commiter. Eh bien c'est pareil pour les hooks de harnais.</p>
+<p>Selon les harnais de base, vous pouvez exécuter du code avant l'appel d'un outil, par exemple pour empêcher un malencontreux <code>rm -rf /</code>, ou après l'appel de l'outil d'écriture de code pour relancer le lint. Lorsqu'un hook échoue, l'erreur apparaît dans le chat du LLM, pour qu'il comprenne ce qu'il a mal fait et qu'il le corrige (comme pour les développeurs qui corrigent leurs pipelines rouges).</p>
+<p>Lorsqu'un agent a terminé sa tâche, je lance deux types de hooks :</p>
+<ul>
+<li>ceux qui jugent la forme (lint, tests d'architecture),</li>
+<li>et ceux qui jugent le fond (tests de règles métier).</li>
+</ul>
+<p>Pour ça, j'utilise un Stop hook : il se déclenche quand l'agent pense avoir terminé et s'apprête à vous rendre la main. C'est le bon moment pour lancer les vérifications plus longues, qu'on ne veut pas relancer après chaque écriture de fichier. Les exemples qui suivent sont pour Claude Code ; les autres harnais ont des équivalents.</p>
+<p>Voici comment le déclarer dans votre <code>.claude/settings.json</code> :</p>
+<pre><code class="language-json">{
+  &quot;hooks&quot;: {
+    &quot;Stop&quot;: [
+      {
+        &quot;hooks&quot;: [
+          { &quot;type&quot;: &quot;command&quot;,
+            &quot;command&quot;: &quot;\&quot;$CLAUDE_PROJECT_DIR\&quot;/.claude/hooks/archi.sh&quot;,
+            &quot;timeout&quot;: 30 }
+        ]
+      }
+    ]
+  }
+}
+
+</code></pre>
+<p>Comme pour vos pipelines, vous devez veiller à la rapidité de vos hooks. J'ai par exemple remplacé mes tests ArchUnit, qui mettaient vingt secondes à se lancer, par des scripts sh instantanés.</p>
+<p>Voici mon script <code>.claude/hooks/archi.sh</code> :</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+input=$(cat)
+echo &quot;$input&quot; | grep -q '&quot;stop_hook_active&quot;: *true' &amp;&amp; exit 0
+cd &quot;$CLAUDE_PROJECT_DIR&quot; || exit 0
+
+status=0
+check() {
+  local couche=$1 interdit=$2 message=$3
+  local violations
+  violations=$(grep -rnE &quot;^import .*\.($interdit)\.&quot; --include='*.java' src/main/java | grep &quot;/$couche/&quot;)
+  if [ -n &quot;$violations&quot; ]; then
+    echo &quot;$message&quot; &gt;&amp;2
+    echo &quot;$violations&quot; &gt;&amp;2
+    status=2
+  fi
+}
+
+check controller &quot;port|adapter|repository&quot; &quot;Un controller n'appelle que des usecases. Déplace cette logique dans un usecase.&quot;
+check usecase &quot;adapter|repository&quot; &quot;Un usecase passe par un port. Crée un port et injecte-le à la place de l'adapter.&quot;
+check domain &quot;controller|usecase|port|adapter|repository&quot; &quot;Le domaine ne dépend de rien. Retire cet import.&quot;
+
+exit $status
+
+
+</code></pre>
+<p>Lorsqu'un hook sort en <code>exit 2</code>, son message est injecté dans le contexte. Il est important que ces messages expliquent ce qui est cassé et comment le réparer, afin de guider votre agent.</p>
+<p>Au début du script, la ligne <code>stop_hook_active</code> empêche l'agent de partir en boucle infinie s'il n'arrive pas à corriger l'erreur, ou en cas de bug dans votre script : ce champ vaut <code>true</code> quand l'agent a déjà été relancé par un Stop hook, et le script le laisse alors s'arrêter. Contrepartie : l'agent n'a qu'une seule tentative de correction. Si la violation persiste, c'est la CI (ou vous) qui la rattrapera.</p>
+<h3>Vos agents sont des filous, protégez vos garde-fous</h3>
+<p>Pour faire passer vos vérifications, l'agent peut modifier ou supprimer le test qui échoue, ajouter un <code>@Disabled</code>, contourner votre grep avec un import qualifié, voire éditer directement <code>.claude/hooks/archi.sh</code>.</p>
+<p>Protégez donc les garde-fous eux-mêmes :</p>
+<ul>
+<li>un hook PreToolUse qui bloque l'écriture dans <code>.claude/</code> et dans les tests existants (l'agent peut en ajouter, pas en retirer) ;</li>
+<li>une CI qui rejoue les mêmes vérifications et qui échoue si des tests ont été supprimés ou désactivés : c'est le filet final, celui que l'agent ne peut pas modifier.</li>
+</ul>
+<h3>La boucle erreur → garde-fou en pratique</h3>
+<p>Reprenons l'appli d'iguanes et l'erreur du début : l'agent importe un repository dans un controller.</p>
+<ol>
+<li>Première fois : vous ajoutez une ligne dans l'<code>AGENTS.md</code> (« un controller n'appelle que des usecases »).</li>
+<li>Deux features plus tard, il recommence : la règle est dans le contexte, mais rien ne l'oblige à la respecter.</li>
+<li>Vous ajoutez le <code>check controller</code> au script <code>archi.sh</code>. Le Stop hook casse, l'agent lit le message, déplace la logique dans un usecase, et rend la main avec une archi propre.</li>
+<li>Vous ne corrigez plus jamais cette erreur à la main.</li>
+</ol>
+<p>C'est cette boucle, répétée erreur après erreur, qui fait monter votre confiance dans l'agent.</p>
+<h2>Isolez l'agent pour éviter ses bêtises</h2>
+<p>Vous avez ajouté des hooks pour bloquer les commandes malveillantes, vous voilà rassurés. Mais votre agent peut toujours trouver de nouvelles commandes, ou écrire puis exécuter un fichier Python qui envoie vos données sur un serveur au Pérou. Vous ne pourrez jamais bloquer toutes les commandes néfastes sur vos systèmes.</p>
+<figure><a href="../../images/autorisation.jpg" target="_blank" rel="noopener"><img src="../../images/autorisation.jpg" alt="Tout autoriser dans un container pour limiter les risques" loading="lazy"></a></figure>
+<p>Vous avez alors deux extrêmes : tout valider à la main, ce qui est sûr mais vous fait passer vos journées à appuyer sur Entrée (le rêve, hein !?), ou tout autoriser, ce qui est confortable mais vous expose au premier dérapage.</p>
+<p>Bon, en vrai, on est beaucoup à tout autoriser sans avoir de problèmes. Mais on n'est jamais à l'abri d'une injection de prompt lorsque votre LLM navigue sur le Web, ou pire, qu'un serveur d'inférence malveillant renvoie directement des appels d'outils pour exfiltrer vos données.</p>
+<p>La troisième voie, c'est d'isoler l'agent : tout lui autoriser, mais dans une boîte. J'enferme mon harnais et mon code dans une micro-VM avec <a href="https://docs.docker.com/ai/sandboxes/">Docker Sandboxes</a> (<code>sbx</code>). Depuis le dossier du projet :</p>
+<pre><code class="language-console">$ cd ~/mon-projet
+$ sbx policy init balanced
+$ sbx run --name mon-projet claude
+</code></pre>
+<p>Remplacez <code>claude</code> par l'agent que vous utilisez. La politique réseau <code>balanced</code> autorise les services de développement courants et bloque les autres destinations tant que vous ne les avez pas approuvées. Le dossier courant est monté en lecture-écriture dans la sandbox : l'agent travaille sur votre code, mais n'a plus accès au reste de votre ordinateur ni à tout Internet. Bravo, vous venez de le <em>contrôle-parenter</em>.</p>
+<p>Attention, la sandbox protège votre machine, pas ce qui est dedans : un token Git ou une clé d'API présents dans le projet restent exfiltrables vers les domaines autorisés.</p>
+<p>J'ai parlé de Docker Sandboxes mais il existe d'autres outils comme les <a href="https://containers.dev/">devcontainers</a> ou <a href="https://www.daytona.io/">Daytona</a>. Aussi, certains harnais proposent des sandboxes natives, comme Claude Code, Codex ou Zed.</p>
+<h2>Et la revue humaine dans tout ça ?</h2>
+<p>Guidé par l'<code>AGENTS.md</code> et les skills, contrôlé par les hooks, isolé dans une sandbox : reste à savoir quand vous pouvez lui faire confiance sans relire.</p>
+<p>Si vous suivez la boucle erreur → garde-fou, vous devriez arriver à un niveau de confiance assez élevé pour ne plus faire de revue vous-même, au moins sur les fonctionnalités non sensibles et non complexes. Ce qui nous ramène à un ancien concept craft : le <a href="https://martinfowler.com/articles/ship-show-ask.html">ship / show / ask</a> de Rouan Wilsenach.</p>
+<p>Classez chaque changement selon trois critères : sa sensibilité (paiement, sécurité, données personnelles), sa complexité, et la couverture de tests de la zone touchée.</p>
+<ul>
+<li><strong>Ship</strong> (merge sans revue) : changement simple, dans une zone bien couverte par les tests et les hooks. Par exemple, ajouter un champ « couleur des écailles » au profil d'un iguane.</li>
+<li><strong>Show</strong> (merge, puis revue après coup) : nouvelle fonctionnalité non sensible. Par exemple, le bounded context des lémuriens généré par le skill <code>nouvelle-espece</code> : il passe les hooks, vous le parcourez après le merge pour vérifier que le métier est juste.</li>
+<li><strong>Ask</strong> (revue avant merge) : tout ce qui touche au paiement, à la sécurité, aux données personnelles, aux migrations de base, ou à une zone mal couverte. Par exemple, l'abonnement premium ou la messagerie entre propriétaires.</li>
+</ul>
+<p>Pour savoir si vous pouvez déplacer le curseur vers « ship », mesurez votre confiance avec deux indicateurs :</p>
+<ul>
+<li>le nombre de bugs remontés après merge sur le code produit par l'agent ;</li>
+<li>la fréquence de vos interventions : combien de fois vous corrigez l'agent à la main, ou relancez une tâche.</li>
+</ul>
+<p>Tant que ces deux chiffres baissent, vous pouvez faire passer de nouvelles catégories de changements de « ask » à « show », puis de « show » à « ship ».</p>
+<h2>Conclusion : keep going</h2>
+<p>Commencez par deux gestes : une règle dans votre <code>AGENTS.md</code>, et un Stop hook qui casse quand l'agent sort de votre architecture. Le bon indicateur est le nombre de fois où vous corrigez l'agent à la main : tant qu'il baisse, vous êtes sur la bonne voie. Ensuite viendront les vrais sujets — coûts, latence des hooks, autres usecases à harnacher, et que faire quand un nouveau modèle sort et n'a plus besoin d'un harnais aussi efficace : c'est le thème du prochain article.</p>
+</div>
+
+          <nav class="post-end">
+            <a href="../../">← Retour aux articles</a>
+          </nav>
+        </article>
+      </main>
+
+      
+<footer class="site-footer">
+  <p>
+    Dernière màj le 11/12/2026 à 16:20 ~ Inspiré par
+    <a href="https://vas3k.com/" target="_blank" rel="noopener noreferrer"
+      >vas3k</a
+    >,
+    <a
+      href="https://world.hey.com/dhh/"
+      target="_blank"
+      rel="noopener noreferrer"
+      >dhh</a
+    >,
+    <a
+      href="https://www.paulgraham.com/articles.html"
+      target="_blank"
+      rel="noopener noreferrer"
+      >paulgraham</a
+    >
+    &
+    <a
+      href="https://larsderidder.com/"
+      target="_blank"
+      rel="noopener noreferrer"
+      >larsderidder</a
+    >. ~
+    <a href="/www-optimiseur" target="_blank" rel="noopener noreferrer"
+      >optimiseur</a
+    >
+  </p>
+</footer>
+
+    </div>
+  </body>
+</html>

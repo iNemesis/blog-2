@@ -543,7 +543,8 @@ func mdToHTML(md, fromPage string) string {
 				flushPara()
 				closeLists()
 				closeBQ()
-				out.WriteString(`<figure><img src="` + htmlEscape(src) + `" alt="` + htmlEscape(alt) + `" loading="lazy"></figure>` + "\n")
+				esc := htmlEscape(src)
+				out.WriteString(`<figure><a href="` + esc + `" target="_blank" rel="noopener"><img src="` + esc + `" alt="` + htmlEscape(alt) + `" loading="lazy"></a></figure>` + "\n")
 				continue
 			}
 		}

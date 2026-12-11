@@ -35,3 +35,10 @@ GLM 5.3 Flash code comme un chef et est ultra rapide, c'est mon llm du moment.
 Bon, il est un peu plus verbeux que Gemini 3.8 Flash mais il coûte ~5x moins cher.
 
 ps : une requête avec Astra m'a coûté plus que 12h de GLM
+
+---
+date: 2026-09-19 08:55
+---
+C'est beaucoup plus facile de travailler quand l'inspiration est présente. 
+
+Et on est inspiré à chaque moment de la journée, mais pas pour les mêmes choses.
