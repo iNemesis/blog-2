@@ -112,7 +112,7 @@ Pour choisir : ce qui sert à toutes les tâches va dans l'`AGENTS.md`, ce qui n
 
 ### Votre code guide plus que vos règles
 
-L'`AGENTS.md` n'est pas le seul guide de votre agent : le code qu'il lit en est un autre, souvent plus puissant. Un LLM prédit la suite la plus probable de ce qu'il a sous les yeux ; plus votre code est cohérent, plus cette suite est évidente, et plus le code produit lui ressemble. OpenAI en a fait le constat en développant avec Codex : « Codex reproduit les patterns qui existent déjà dans le dépôt, même inégaux ou sous-optimaux » ([Harness engineering](https://openai.com/index/harness-engineering/)). Ils parlent d'entropie : sans entretien, le désordre s'accumule. D'autres vont plus loin : l'agent suit les patterns du code qui l'entoure plus fidèlement que vos règles ([madewithlove](https://madewithlove.com/blog/your-codebase-is-part-of-the-prompt/)).
+L'`AGENTS.md` n'est pas le seul guide de votre agent : le code qu'il lit en est un autre, souvent plus puissant. Un LLM prédit la suite la plus probable de ce qu'il a sous les yeux ; plus votre code est cohérent, plus cette suite est évidente, et plus le code produit lui ressemble. OpenAI en a fait le constat en développant avec Codex : « Codex reproduit les patterns qui existent déjà dans le dépôt, même inégaux ou sous-optimaux » ([Harness engineering](https://openai.com/index/harness-engineering/)). Ils parlent d'entropie : sans entretien, le désordre s'accumule. D'autres vont plus loin : l'agent suit les patterns du code qui l'entourent plus fidèlement que vos règles ([madewithlove](https://madewithlove.com/blog/your-codebase-is-part-of-the-prompt/)).
 
 C'est la théorie de la [vitre brisée](https://fr.wikipedia.org/wiki/Hypoth%C3%A8se_de_la_vitre_bris%C3%A9e), popularisée par *The Pragmatic Programmer* : une vitre cassée qu'on ne répare pas invite à en casser d'autres.
 
@@ -124,9 +124,9 @@ Même si l'`AGENTS.md`, les skills et le code existant guident l'agent, ils ne s
 
 Votre LLM a terminé de coder mais lorsque vous vérifiez ce qu'il a fait, vous constatez qu'il n'a pas respecté vos standards d'architecture (que vous lui aviez pourtant donnés dans l'`AGENTS.md`), que certains tests sont cassés, et qu'en plus le code a des problèmes de lint.
 
-Les hooks sont là pour corriger ce problème. Ceux-ci sont déterministes, ils vont forcément s'exécuter, comme les impôts chaque fin d'année. Vous connaissez sûrement les hooks de pré-commit, qui déclenchent du code lorsque vous faites un `git commit`, juste avant de commiter. Eh bien c'est pareil pour les hooks de harnais.
+Les hooks sont là pour corriger ces problèmes. Ces hooks sont déterministes, ils vont forcément s'exécuter, comme les impôts chaque fin d'année. Vous connaissez sûrement les hooks de pré-commit, qui déclenchent du code lorsque vous faites un `git commit`, juste avant de commiter. C'est le même concept, mais pour votre harnais.
 
-Selon les harnais de base, vous pouvez exécuter du code avant l'appel d'un outil, par exemple pour empêcher un malencontreux `rm -rf /`, ou après l'appel de l'outil d'écriture de code pour relancer le lint. Lorsqu'un hook échoue, l'erreur apparaît dans le chat du LLM, pour qu'il comprenne ce qu'il a mal fait et qu'il le corrige (comme pour les développeurs qui corrigent leurs pipelines rouges).
+Selon les harnais de base, vous pouvez exécuter du code avant l'appel d'un outil, par exemple pour empêcher un malencontreux `rm -rf /`, ou après l'appel de l'outil d'écriture de code pour relancer le lint.
 
 Lorsqu'un agent a terminé sa tâche, je lance deux types de hooks :
 - ceux qui jugent la forme (lint, tests d'architecture),
@@ -182,13 +182,13 @@ exit $status
 
 ```
 
-Lorsqu'un hook sort en `exit 2`, son message est injecté dans le contexte. Il est important que ces messages expliquent ce qui est cassé et comment le réparer, afin de guider votre agent.
+Lorsqu'un hook sort en `exit 2`, son message est injecté dans le contexte. Il est important que ce message explique ce qui est cassé et comment le réparer, afin de guider l'agent.
 
-Au début du script, la ligne `stop_hook_active` empêche l'agent de partir en boucle infinie s'il n'arrive pas à corriger l'erreur, ou en cas de bug dans votre script : ce champ vaut `true` quand l'agent a déjà été relancé par un Stop hook, et le script le laisse alors s'arrêter. Contrepartie : l'agent n'a qu'une seule tentative de correction. Si la violation persiste, c'est la CI (ou vous) qui la rattrapera.
+Au début du script, la ligne `stop_hook_active` empêche l'agent de partir en boucle infinie s'il n'arrive pas à corriger l'erreur, ou en cas de bug dans votre script. Ce champ vaut `true` quand l'agent a déjà été relancé par un Stop hook, et le script le laisse alors s'arrêter. En contrepartie, l'agent n'a qu'une seule tentative de correction.
 
 ### Vos agents sont des filous, protégez vos garde-fous
 
-Pour faire passer vos vérifications, l'agent peut modifier ou supprimer le test qui échoue, ajouter un `@Disabled`, contourner votre grep avec un import qualifié, voire éditer directement `.claude/hooks/archi.sh`.
+Pour faire passer vos vérifications, l'agent peut modifier ou supprimer le test qui échoue, ajouter un `@Disabled`, voire éditer directement `.claude/hooks/archi.sh`.
 
 Protégez donc les garde-fous eux-mêmes :
 - un hook PreToolUse qui bloque l'écriture dans `.claude/` et dans les tests existants (l'agent peut en ajouter, pas en retirer) ;
@@ -196,15 +196,15 @@ Protégez donc les garde-fous eux-mêmes :
 
 ### La boucle erreur → garde-fou en pratique
 
-Reprenons l'appli d'iguanes, avec deux erreurs de l'agent : une qu'un script peut détecter, une autre *inscriptable*.
+Reprenons l'appli d'iguanes, avec deux erreurs de l'agent : une qu'un script peut détecter, et une autre *inscriptable*.
 
-**Une erreur détectable : un repository importé dans un controller.**
+**Erreur détectable : un repository importé dans un controller.**
 
-1. Un `grep` suffit à la repérer : vous ajoutez tout de suite le `check controller` au script `archi.sh`, sans passer par l'`AGENTS.md`.
-2. À la feature suivante, l'agent recommence. Le Stop hook casse, l'agent lit le message, déplace la logique dans un usecase et rend la main avec une archi propre.
+1. Un `grep` suffit à la repérer : vous ajoutez tout de suite la règle dans votre hook, sans passer par l'`AGENTS.md`.
+2. À la feature suivante, l'agent recommence. Le Stop hook casse, l'agent lit le message, déplace la logique dans un usecase, et rend la main avec une archi propre.
 3. Vous ne corrigez plus jamais cette erreur à la main.
 
-**Une erreur indétectable : du code trop compliqué.**
+**Erreur indétectable : du code trop compliqué.**
 
 1. Pour ajouter la « couleur des écailles », l'agent crée une interface, une factory et trois classes là où un champ suffisait. Aucun script ne sait juger qu'un code est trop compliqué.
 2. Vous ajoutez une ligne dans l'`AGENTS.md` : « fais la solution la plus simple ; pas d'abstraction tant qu'il n'y a pas plus de 3 implémentations ».
@@ -232,7 +232,7 @@ $ sbx run --name mon-projet claude
 
 Remplacez `claude` par l'agent que vous utilisez. La politique réseau `balanced` autorise les services de développement courants et bloque les autres destinations tant que vous ne les avez pas approuvées. Le dossier courant est monté en lecture-écriture dans la sandbox : l'agent travaille sur votre code, mais n'a plus accès au reste de votre ordinateur ni à tout Internet. Bravo, vous venez de le *contrôle-parenter*.
 
-Attention, la sandbox protège votre machine, pas ce qui est dedans : un token Git ou une clé d'API présents dans le projet restent exfiltrables vers les domaines autorisés.
+Attention, la sandbox protège votre machine, mais une clé d'API présente dans le projet reste exfiltrable vers les domaines autorisés.
 
 J'ai parlé de Docker Sandboxes mais il existe d'autres outils comme les [devcontainers](https://containers.dev/) ou [Daytona](https://www.daytona.io/). Aussi, certains harnais proposent des sandboxes natives, comme Claude Code, Codex ou Zed.
 
